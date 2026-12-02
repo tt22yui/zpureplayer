@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Zpure Player</title>
+    <!--
+      注意：这里**不能**给 html 加底色。窗口是 transparent 的，
+      给 html 上色会让圆角外侧露出一整块方形色块。
+      防闪白改由「窗口 visible:false + 前端画完两帧再 show()」保证。
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,32 @@
+# --- Node / 前端 ---
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# --- Rust / Tauri ---
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# --- 二进制边车（不入库，由 pnpm fetch:ffmpeg 生成）---
+src-tauri/binaries/*.exe
+src-tauri/binaries/ffmpeg*
+src-tauri/binaries/*.dll
+
+# --- 杂项 ---
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# --- 本地 AI 工作区数据 ---
+.workbuddy/
+
+# --- 运行时数据（便携存储目录，由程序在 exe 同级创建）---
+/data/
+# 开发时数据落在 src-tauri/target/debug/data，target 已整体忽略，这里注明避免误会
+
+# --- 发布产物（zip 有上百 MB，绝不入库）---
+/release/

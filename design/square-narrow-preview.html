@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Zpure Player · 正方形窄版原型</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #0b0b0d; color: #e8e8ec; font-family: "Segoe UI","Microsoft YaHei",system-ui,sans-serif; font-size: 13px; padding: 24px 28px 48px; -webkit-font-smoothing: antialiased; }
+  .page-head { margin-bottom: 20px; }
+  .page-head h1 { font-size: 16px; font-weight: 500; margin: 0 0 6px; }
+  .page-head p { margin: 0; color: #8b8b95; font-size: 12px; max-width: 820px; line-height: 1.65; }
+
+  .cols { display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .cap { font-size: 12px; color: #8b8b95; display: flex; align-items: center; gap: 8px; }
+  .cap b { color: #ececef; font-weight: 500; }
+  .badge { font-size: 10px; color: #5b9cf6; border: 1px solid rgba(91,156,246,.45); border-radius: 999px; padding: 0 6px; line-height: 15px; }
+  .note { font-size: 11px; color: #77777f; line-height: 1.6; max-width: 360px; margin: 0; }
+  .note b { color: #a9a9b3; font-weight: 400; }
+
+  .win {
+    --bg: #0f0f10; --surface: #141416; --surface2: #1d1d21; --border: #2a2a2f;
+    --text: #ececee; --text2: #9a9aa2; --accent: #5b9cf6; --accentSoft: rgba(91,156,246,.14);
+    position: relative; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 20px 44px rgba(0,0,0,.5);
+  }
+  .win svg { display: block; }
+
+  /* 专辑封面区（1:1 铺满） */
+  .art { position: relative; flex: 0 0 auto; background:
+      radial-gradient(120% 100% at 25% 0%, #2f5678 0%, #1b3149 45%, #101a26 100%); }
+  .art .ph { position: absolute; inset: 0; display: grid; place-items: center; }
+  .art .ph svg { width: 34px; height: 34px; opacity: .38; }
+  .art .shade { position: absolute; inset: auto 0 0 0; height: 88px; background: linear-gradient(transparent, rgba(8,10,14,.82)); }
+
+  /* 悬浮标题栏 */
+  .tb { position: absolute; inset: 0 0 auto 0; height: 34px; display: flex; align-items: center; padding: 0 6px 0 10px; }
+  .tb .sp { flex: 1; }
+  .tb button { width: 28px; height: 26px; border: 0; border-radius: 5px; background: transparent; color: rgba(255,255,255,.78); display: grid; place-items: center; cursor: pointer; }
+  .tb button:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .tb button.close:hover { background: #c42b1c; }
+
+  /* 控制区：浮在图上 */
+  .ctl { position: absolute; inset: auto 0 3px 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 26px; }
+  .ctl button { border: 0; background: transparent; color: rgba(255,255,255,.82); cursor: pointer; padding: 0; display: grid; place-items: center; }
+  .ctl button:hover { color: #fff; }
+  .ctl .main { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #0e1116; }
+  .prog { position: absolute; inset: auto 0 0 0; height: 2px; background: rgba(255,255,255,.22); }
+  .prog i { position: absolute; inset: 0 auto 0 0; width: 34%; background: var(--accent); }
+
+  /* 独立控制条（V2） */
+  .bar { height: 40px; flex: 0 0 40px; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .bar .tim { font-size: 10px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar .line { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--border); }
+  .bar .line i { position: absolute; inset: 0 auto 0 0; width: 34%; background: var(--accent); border-radius: 2px; }
+  .bar .grp { display: flex; align-items: center; gap: 10px; }
+  .bar .grp button { border: 0; background: transparent; color: var(--text2); cursor: pointer; padding: 0; display: grid; place-items: center; }
+  .bar .grp button:hover { color: var(--text); }
+  .bar .grp .main { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #0e1116; }
+
+  /* 列表头 + 歌单切换 */
+  .lhead { height: 34px; flex: 0 0 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .drop { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text); border: 0; background: transparent; cursor: pointer; padding: 2px 4px; border-radius: 4px; max-width: 190px; }
+  .drop:hover { background: var(--surface2); }
+  .drop .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop .cn { font-size: 11px; color: var(--text2); }
+  .lhead .sp { flex: 1; }
+  .ico { width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: var(--text2); display: grid; place-items: center; cursor: pointer; }
+  .ico:hover { background: var(--surface2); color: var(--text); }
+
+  /* 下拉浮层 */
+  .pop { position: absolute; z-index: 5; background: #1b1b1f; border: 1px solid #33333a; border-radius: 8px; box-shadow: 0 14px 30px rgba(0,0,0,.55); padding: 4px; min-width: 190px; }
+  .pop button { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; background: transparent; color: #d9d9e0; font: inherit; font-size: 12px; padding: 7px 8px; border-radius: 5px; cursor: pointer; text-align: left; }
+  .pop button:hover { background: #26262c; }
+  .pop button.on { color: var(--accent); }
+  .pop button .cn { margin-left: auto; font-size: 11px; color: #85858f; }
+  .pop .sep { height: 1px; background: #2c2c33; margin: 4px 2px; }
+
+  /* 标签式歌单（V2） */
+  .tabs { height: 32px; flex: 0 0 32px; display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+  .tabs button { border: 0; background: transparent; color: var(--text2); font: inherit; font-size: 12px; padding: 0 10px; height: 26px; border-radius: 5px 5px 0 0; cursor: pointer; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .tabs button.on { background: var(--bg); color: var(--text); box-shadow: inset 0 1px 0 var(--accent); }
+
+  /* 列表：只有文件名 */
+  .list { flex: 1; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; cursor: default; }
+  .row:hover { background: var(--surface2); }
+  .row.on { background: var(--accentSoft); }
+  .row.on .fn { color: var(--accent); }
+  .row .mark { width: 8px; flex: 0 0 8px; display: grid; place-items: center; }
+  .row .fn { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bars { display: flex; align-items: flex-end; gap: 1px; height: 9px; }
+  .bars i { width: 1.5px; background: var(--accent); animation: eq 1s ease-in-out infinite; }
+  .bars i:nth-child(1) { height: 4px; animation-delay: -.2s; }
+  .bars i:nth-child(2) { height: 8px; animation-delay: -.45s; }
+  .bars i:nth-child(3) { height: 5px; animation-delay: -.7s; }
+  @keyframes eq { 0%,100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+
+  /* 底部拉伸提示 */
+  .grip { height: 8px; flex: 0 0 8px; display: grid; place-items: center; cursor: ns-resize; }
+  .grip i { width: 26px; height: 2px; border-radius: 1px; background: var(--border); }
+
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #22232a; color: #7f8089; font-size: 12px; line-height: 1.8; max-width: 1080px; }
+  footer b { color: #b9bac4; font-weight: 500; }
+  code { color: #a9c4e8; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>Zpure Player · 正方形窄版（专辑片铺满）</h1>
+  <p>三个宽度：<b>320 / 340 / 300</b>。专辑图固定 1:1 铺满播放器区，播放器整体不随窗口高度变化；只有下方列表能拉伸（底部有把手）。列表只显示文件名，歌单切换给了两种形态：<b>下拉菜单</b>（V1、V3）与 <b>标签页</b>（V2）。</p>
+</div>
+
+<div class="cols">
+
+  <!-- ===== V1 320 沉浸式 ===== -->
+  <section class="col">
+    <div class="cap"><b>V1 · 320 沉浸</b> 控制浮在图上 <span class="badge">推荐</span></div>
+    <div class="win" style="width:320px">
+      <div class="art" style="height:320px">
+        <div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="#cfe2f5" stroke-width="1.3"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+        <div class="shade"></div>
+        <div class="tb"><span class="sp"></span>
+          <button aria-label="最小化"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 5h8"/></svg></button>
+          <button class="close" aria-label="关闭"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+        </div>
+        <div class="ctl">
+          <button aria-label="上一首"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h2v14H7zM19 5v14l-9-7z"/></svg></button>
+          <button class="main" aria-label="播放"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+          <button aria-label="下一首"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5h2v14h-2zM5 5v14l9-7z"/></svg></button>
+        </div>
+        <div class="prog"><i></i></div>
+      </div>
+
+      <div class="lhead">
+        <button class="drop">
+          <span class="nm">常听的歌</span><span class="cn">12</span>
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor"><path d="M1 3h8L5 7.5z"/></svg>
+        </button>
+        <span class="sp"></span>
+        <button class="ico" aria-label="添加"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="ico" aria-label="更多"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+      </div>
+      <div class="list" data-list="a"></div>
+      <div class="grip"><i></i></div>
+
+      <div class="pop" style="left:10px; top:322px">
+        <button class="on">常听的歌 <span class="cn">12</span></button>
+        <button>深夜循环 <span class="cn">8</span></button>
+        <button>无损收藏 <span class="cn">24</span></button>
+        <div class="sep"></div>
+        <button>＋ 新建歌单</button>
+      </div>
+    </div>
+    <p class="note"><b>下拉菜单</b>：窄窗里最省地方，歌单再多也不挤。缺点是切换要多点一次。<br><b>控制浮在图上</b>：图更大更沉浸，但底部的控制键会压住专辑图下缘。</p>
+  </section>
+
+  <!-- ===== V2 340 独立控制条 + 标签页 ===== -->
+  <section class="col">
+    <div class="cap"><b>V2 · 340 独立控制条</b> 标签式歌单</div>
+    <div class="win" style="width:340px">
+      <div class="art" style="height:340px">
+        <div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="#cfe2f5" stroke-width="1.3"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+        <div class="tb"><span class="sp"></span>
+          <button aria-label="最小化"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 5h8"/></svg></button>
+          <button class="close" aria-label="关闭"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+        </div>
+      </div>
+      <div class="bar">
+        <span class="tim">1:24</span>
+        <div class="line"><i></i></div>
+        <span class="tim">4:11</span>
+        <div class="grp">
+          <button aria-label="上一首"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h2v14H7zM19 5v14l-9-7z"/></svg></button>
+          <button class="main" aria-label="播放"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+          <button aria-label="下一首"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5h2v14h-2zM5 5v14l9-7z"/></svg></button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="on">常听的歌</button>
+        <button>深夜循环</button>
+        <button>无损收藏</button>
+        <button style="padding:0 6px">+</button>
+      </div>
+      <div class="list" data-list="b"></div>
+      <div class="grip"><i></i></div>
+    </div>
+    <p class="note"><b>标签页</b>：一眼看到有哪些歌单、一键切换，但宽度只能容纳 3 个左右，多了要横向滚动。<br><b>独立控制条</b>：专辑图完全不被打扰，代价是多占 40px 高度、正方形下方多一条。</p>
+  </section>
+
+  <!-- ===== V3 300 hover 极简 ===== -->
+  <section class="col">
+    <div class="cap"><b>V3 · 300 极简</b> hover 才出控制</div>
+    <div class="win" style="width:300px">
+      <div class="art" style="height:300px">
+        <div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="#cfe2f5" stroke-width="1.3"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+        <div class="tb"><span class="sp"></span>
+          <button aria-label="最小化"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 5h8"/></svg></button>
+          <button class="close" aria-label="关闭"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+        </div>
+        <div class="shade" style="height:100px; opacity:.55"></div>
+        <div class="ctl">
+          <button aria-label="上一首"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h2v14H7zM19 5v14l-9-7z"/></svg></button>
+          <button class="main" aria-label="播放"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+          <button aria-label="下一首"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5h2v14h-2zM5 5v14l9-7z"/></svg></button>
+        </div>
+        <div class="prog"><i></i></div>
+      </div>
+      <div class="lhead">
+        <button class="drop"><span class="nm">常听的歌</span><span class="cn">12</span>
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor"><path d="M1 3h8L5 7.5z"/></svg>
+        </button>
+        <span class="sp"></span>
+        <button class="ico" aria-label="添加"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="list" data-list="c"></div>
+      <div class="grip"><i></i></div>
+    </div>
+    <p class="note"><b>300 宽</b>：最紧凑，贴边放不占地。但文件名截断会更频繁（约 11 个汉字就满）。<br><b>hover 出控制</b>：图最纯净，但鼠标不动就找不到播放键，日常操作会烦。</p>
+  </section>
+
+</div>
+
+<footer>
+  <b>共同点：</b>播放器区块（专辑图 1:1）固定不缩放；只有下方列表可拉伸，底部有把手（真实实现里只有下边界能拖）；列表只显示文件名，没有艺术家/专辑/时长；界面去掉了浅色主题切换按钮，只留最小化与关闭。<br>
+  <b>待你确认：</b>① 选哪个宽度与形态；② 歌单用下拉还是标签页；③ 文件名要不要带扩展名（`.flac` 这种，能区分同名不同格式）；④ 列表最小高度（决定窗口最矮能到多少）。
+</footer>
+
+<script>
+  const filesA = ["01 长夜航图.flac","02 Midnight Ferry.mp3","03 渡口，渡口.ape","04 Velvet Morning.wav","05 候鸟纪年.m4a","06 Ocean Glass.mp3","07 空谷.dsf","08 Blue Hour.dff","09 夜行列车.flac","10 五月的风.mp3","11 无声电影.flac","12 归途.wav"];
+  const filesB = ["长夜航图.flac","Midnight Ferry.mp3","渡口，渡口.ape","Velvet Morning.wav","候鸟纪年.m4a","Ocean Glass.mp3","空谷.dsf","Blue Hour.dff"];
+  const filesC = ["长夜航图.flac","Midnight Ferry.mp3","渡口，渡口.ape","Velvet Morning.wav","候鸟纪年.m4a","Ocean Glass.mp3"];
+
+  function render(sel, files, playing) {
+    document.querySelectorAll(sel).forEach((el) => {
+      el.innerHTML = files.map((f, i) => {
+        const on = i === 0;
+        const mark = on && playing
+          ? '<span class="bars"><i></i><i></i><i></i></span>'
+          : (on ? '<svg width="7" height="8" viewBox="0 0 8 10" fill="#5b9cf6"><path d="M1 0h2v10H1zM5 0h2v10H5z"/></svg>' : "");
+        return `<div class="row${on ? " on" : ""}"><span class="mark">${mark}</span><span class="fn">${f}</span></div>`;
+      }).join("");
+    });
+  }
+  render('[data-list="a"]', filesA, true);
+  render('[data-list="b"]', filesB, true);
+  render('[data-list="c"]', filesC, true);
+</script>
+</body>
+</html>

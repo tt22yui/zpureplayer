@@ -1,0 +1,239 @@
+@import "tailwindcss";
+
+/* ============================================================================
+ * 主题变量（深色）
+ *
+ * 只有深色一套（浅色主题已移除）。
+ * 这里的 --zpure-* 是「原始值」，下一节用 @theme inline 映射成 Tailwind token
+ * --color-zpure-*。名称故意不同，避免 --color-zpure-bg: var(--color-zpure-bg)
+ * 这种自引用循环。
+ *
+ * 必须用 @theme inline：inline 会把 var(...) 直接内联进工具类，
+ * 所以工具类读到的是「使用元素上」的变量值。
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  --zpure-bg: #0f0f10;
+  --zpure-surface: #17171a;
+  --zpure-surface-2: #1f1f23;
+  --zpure-border: #2a2a2f;
+  --zpure-text: #ececee;
+  --zpure-text-2: #9a9aa2;
+  --zpure-accent: #5b9cf6;
+  --zpure-accent-soft: rgba(91, 156, 246, 0.14);
+  /* 压在 accent-soft 上的「文字专用」加强色（对比度 ≥ 4.5:1）。 */
+  --zpure-accent-strong: #7fb2f8;
+  --zpure-danger: #c42b1c;
+  --zpure-overlay: rgba(15, 15, 16, 0.86);
+  /* 压在 accent 实心块上的前景色（播放按钮图标）。 */
+  --zpure-on-accent: #0e1116;
+  /* 透明窗口最外圈的描边。必须是中性色（R=G=B），否则会被 Win11 的
+     强调色染成彩色细边，深色界面上一眼就看出"系统味"。 */
+  --zpure-border-window: rgba(255, 255, 255, 0.1);
+}
+
+
+
+@theme inline {
+  --color-zpure-bg: var(--zpure-bg);
+  --color-zpure-surface: var(--zpure-surface);
+  --color-zpure-surface-2: var(--zpure-surface-2);
+  --color-zpure-border: var(--zpure-border);
+  --color-zpure-text: var(--zpure-text);
+  --color-zpure-text-2: var(--zpure-text-2);
+  --color-zpure-accent: var(--zpure-accent);
+  --color-zpure-accent-soft: var(--zpure-accent-soft);
+  --color-zpure-accent-strong: var(--zpure-accent-strong);
+  --color-zpure-danger: var(--zpure-danger);
+  --color-zpure-overlay: var(--zpure-overlay);
+  --color-zpure-on-accent: var(--zpure-on-accent);
+  --color-zpure-border-window: var(--zpure-border-window);
+}
+
+@layer base {
+  /* 窗口本身是透明的（tauri.conf.json: transparent:true），
+     html/body/#root 必须完全透明，否则圆角外侧会露出一个方形的白/黑色块。 */
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: transparent;
+  }
+
+  html {
+    background-color: transparent;
+  }
+
+  body {
+    background-color: transparent;
+    color: var(--zpure-text);
+    font-family:
+      "Segoe UI",
+      "Microsoft YaHei",
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    /* 桌面应用：禁止正文选中与原生拖拽，避免误操作 */
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  /* 输入框必须允许选中 */
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  input::placeholder {
+    color: var(--zpure-text-2);
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 键盘可达性：所有可交互元素统一可见描边 */
+  button:focus-visible,
+  input:focus-visible,
+  [role="slider"]:focus-visible {
+    outline: 2px solid var(--zpure-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================================
+ * 滚动条（全局，不放在 @layer base 里）
+ *
+ * 放在 layer 外是有原因的：Chromium 的默认滚动条样式会盖住低优先级的
+ * `@layer base` 规则，结果深色界面上跑出一条系统浅色滚动条（已被截图抓到）。
+ * 不分层 = 作者样式最高优先级，主题色才真正生效。
+ *
+ * 以后新增的滚动容器不用再单独写一遍。
+ * ========================================================================== */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--zpure-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--zpure-text-2);
+}
+
+/* 滚动条交角（横竖都出现时）不要画深色方块 */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ============================================================================
+ * 透明窗口外壳
+ *
+ * 窗口本身透明，视觉上的"实体"完全由这一层提供：
+ * 底色 + 1px 中性描边 + 10px 圆角。圆角只做在这一层，
+ * 子元素（标题栏/侧栏/播放条）保持直角，避免半像素白边。
+ *
+ * 不要用 clip-path：它会把 border 一起裁掉，圆角描边就没了。
+ * ========================================================================== */
+
+.app-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--zpure-bg);
+  border: 1px solid var(--zpure-border-window);
+  border-radius: 10px;
+}
+
+/* ============================================================================
+ * 正在播放的跳动音量条（纯 CSS，3 根小竖条）
+ * ========================================================================== */
+
+@keyframes zpure-bar-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.zpure-playing-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.zpure-playing-bars > span {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background-color: var(--zpure-accent);
+  transform-origin: bottom;
+  animation: zpure-bar-bounce 900ms ease-in-out infinite;
+}
+
+.zpure-playing-bars > span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.zpure-playing-bars > span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+/* 暂停时保留当前姿态，不再继续跳动 */
+.zpure-playing-bars[data-paused="true"] > span {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zpure-playing-bars > span {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+
+/* toast 出现动画 */
+@keyframes zpure-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.zpure-toast {
+  animation: zpure-toast-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zpure-toast {
+    animation: none;
+  }
+}

@@ -1,0 +1,4 @@
+# pnpm 12 的构建脚本白名单（settings 已从 package.json 的 "pnpm" 字段迁移到此处）。
+# esbuild 需要执行 install 脚本以校验/落地平台二进制，否则 `vite build` 会失败。
+allowBuilds:
+  esbuild: true

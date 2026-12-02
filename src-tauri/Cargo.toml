@@ -1,0 +1,50 @@
+[package]
+name = "zpure-player"
+version = "0.1.2"
+description = "Zpure Player 纯澈播放器 —— 纯本地音乐播放器"
+authors = ["Zpure Player Contributors"]
+license = "GPL-3.0-only"
+repository = "https://github.com/tt22yui/zpureplayer"
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "zpure_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0" }
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+cpal = "0.16"
+lofty = "0.22"
+log = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+ureq = "3"
+sha1 = "0.10"
+tauri = { version = "2.13.0", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+tauri-plugin-single-instance = "2"
+
+# Win11 的 DWM 圆角/边框抑制（见 src/window_fx.rs）
+[target.'cfg(windows)'.dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.dev]
+# 音频解码/采样运算在 debug 下过慢，给依赖开优化（M1 播放时体验更接近 release）
+[profile.dev.package."*"]
+opt-level = 1
