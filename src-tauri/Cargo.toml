@@ -1,6 +1,6 @@
 [package]
 name = "zpure-player"
-version = "0.1.2"
+version = "0.1.3"
 description = "Zpure Player 纯澈播放器 —— 纯本地音乐播放器"
 authors = ["Zpure Player Contributors"]
 license = "GPL-3.0-only"
