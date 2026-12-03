@@ -1,0 +1,129 @@
+name: release
+
+# 触发方式：
+# - 推 `v*` tag（正式出口）
+# - 手动 workflow_dispatch 并填 tag（用于补发：tag 已经推上去、但当时还没有 workflow 的情况）
+#
+# **CI 只发包，不跑测试**——`tsc` / `cargo test` 是提交前的本地门槛，CI 里重复跑只是
+# 消耗 runner。真正的发布出口是 Release 附件：客户端（`src-tauri/src/update.rs`）读
+# `releases/latest/download/latest.json`，按清单里的 `url` 下裸 exe 并原地替换。
+# 所以 **zip、裸 exe、latest.json 三个必须都在**，缺一个在线升级就断。
+#
+# 不做签名：升级的可信边界是「这个仓库的写权限」（清单与载荷同源，sha256 只防传坏），
+# 理由见 `src-tauri/src/update.rs` 顶部注释。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（例如 v0.1.2），必须已存在'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Resolve tag
+        id: tag
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+
+      # 用 pnpm：本仓库是 pnpm-lock.yaml，不是 package-lock.json。
+      # 版本与本地一致（12.x）——本地锁文件由 pnpm 12 生成，pnpm-workspace.yaml 里的
+      # `allowBuilds` 也是 12 的写法；换版本容易在 `--frozen-lockfile` 上翻车。
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      # ffmpeg 边车（GPL 全量构建，196MB）不进仓库，构建前现下
+      - name: Fetch ffmpeg sidecar
+        run: npm run fetch:ffmpeg
+
+      # package:win  = npm run build + tauri build --no-bundle + 打便携 zip
+      # package:update = 生成 release/latest.json + 裸 exe（升级物料）
+      - name: Package
+        run: |
+          npm run package:win
+          npm run package:update
+
+      # 版本一致性闸门：latest.json 的 version 必须等于 tag，否则升级会永远提示"已是最新"
+      - name: Verify version matches tag
+        shell: bash
+        run: |
+          TAG="${{ steps.tag.outputs.name }}"
+          VER=$(node -p "require('./release/latest.json').version")
+          if [ "v$VER" != "$TAG" ]; then
+            echo "::error::latest.json version=$VER 与 tag=$TAG 不一致"
+            exit 1
+          fi
+          echo "版本一致：$TAG"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zpure-windows-${{ steps.tag.outputs.name }}
+          if-no-files-found: error
+          path: |
+            release/ZpurePlayer-win64-v*.zip
+            release/ZpurePlayer.exe
+            release/latest.json
+
+      - name: Generate release notes
+        run: node scripts/release-notes.mjs --tag ${{ steps.tag.outputs.name }} --out .release-notes.md
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          draft: false
+          body_path: .release-notes.md
+          files: |
+            release/ZpurePlayer-win64-v*.zip
+            release/ZpurePlayer.exe
+            release/latest.json
+
+  # macOS：暂不产出。
+  # 当前 `bundle.active: false`（只出便携 zip），dmg 需要开启 bundling 并在 macOS 上验证
+  # 无边框窗口/音频输出/`data/` 目录，这些都还没做实机验证，所以不做"看起来能过"的 job。
+  # 落地时参照 zgit 的 macos job：`--target universal-apple-darwin`，两个 Rust target 都要装。
