@@ -63,6 +63,7 @@ pub fn run() {
             taskbar::taskbar_ready,
             taskbar::taskbar_reset,
             taskbar::set_taskbar_icon,
+            taskbar::taskbar_set_playing,
             taskbar::taskbar_icon_handle,
             update::check_update,
             update::start_update,

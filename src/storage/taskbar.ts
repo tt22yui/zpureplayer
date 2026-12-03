@@ -2,7 +2,8 @@
  * 任务栏集成（Windows）。
  *
  * - `taskbarReady`：窗口显示后调一次，加缩略图按钮 + 设裁剪矩形
- * - `setTaskbarIcon`：当前曲目变化时把专辑图设为窗口图标；传 null 恢复原图标
+ * - `setTaskbarIcon`：播放中把专辑图设为窗口图标；传 null 恢复原图标
+ * - `setTaskbarPlaying`：同步缩略图「播放/暂停」按钮的图标
  * - `onTaskbarButton`：接缩略图按钮点击（1001 上一首 / 1002 播放暂停 / 1003 下一首）
  *
  * 非 Windows / 浏览器预览下全部安全空转。
@@ -77,6 +78,22 @@ export async function setTaskbarIcon(bytes: Uint8Array | null): Promise<number> 
   } catch (error) {
     console.error("[zpure] 设置任务栏图标失败：", error);
     return 0;
+  }
+}
+
+/**
+ * 同步缩略图「播放/暂停」按钮的图标（播放中显示暂停图标，否则显示播放图标）。
+ *
+ * 本机 shell 没有 `ITaskbarList3` 时 Rust 侧静默返回，不报错。
+ */
+export async function setTaskbarPlaying(playing: boolean): Promise<void> {
+  if (!hasTauriRuntime()) {
+    return;
+  }
+  try {
+    await invoke("taskbar_set_playing", { playing });
+  } catch (error) {
+    console.error("[zpure] 同步任务栏播放状态失败：", error);
   }
 }
 

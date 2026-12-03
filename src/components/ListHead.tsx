@@ -10,7 +10,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { PlayMode } from "../types";
-import { formatDuration } from "../utils/format";
 import { ChevronDownIcon, MoreIcon, PlusIcon } from "./icons";
 
 /** 菜单项：`播放模式` 的显示文案。 */
@@ -32,8 +31,6 @@ interface ListHeadProps {
   playlists: PlaylistSummary[];
   activePlaylistId: string;
   playlistName: string;
-  count: number;
-  totalSeconds: number;
   playMode: PlayMode;
   onSelectPlaylist: (playlistId: string) => void;
   onCreatePlaylist: (name: string) => void;
@@ -56,8 +53,6 @@ export default function ListHead({
   playlists,
   activePlaylistId,
   playlistName,
-  count,
-  totalSeconds,
   playMode,
   onSelectPlaylist,
   onCreatePlaylist,
@@ -70,28 +65,9 @@ export default function ListHead({
   const [openMenu, setOpenMenu] = useState<"playlist" | "more" | "import" | null>(null);
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [draft, setDraft] = useState("");
-  const [nameTruncated, setNameTruncated] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const nameRef = useRef<HTMLSpanElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-
-  /** 名字被截断时就让位给曲目数（时长可省，曲目数优先保留）。 */
-  useEffect(() => {
-    const element = nameRef.current;
-    if (element === null) {
-      return;
-    }
-    const check = () => {
-      setNameTruncated(element.scrollWidth > element.clientWidth + 1);
-    };
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [playlistName]);
 
   /** 输入框出现时自动聚焦并全选。 */
   useEffect(() => {
@@ -160,18 +136,7 @@ export default function ListHead({
             }}
             className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-zpure-text transition-colors duration-150 hover:bg-zpure-surface-2"
           >
-            {/* 名字优先截断：给曲目数/时长让位 */}
-            <span ref={nameRef} className="min-w-0 truncate text-[12px]">
-              {playlistName}
-            </span>
-            <span className="shrink-0 text-[11px] whitespace-nowrap text-zpure-text-2">
-              · {count} 首
-            </span>
-            {nameTruncated ? null : (
-              <span className="shrink-0 text-[11px] whitespace-nowrap text-zpure-text-2">
-                · {formatDuration(totalSeconds)}
-              </span>
-            )}
+            <span className="min-w-0 truncate text-[12px]">{playlistName}</span>
             <ChevronDownIcon size={9} className="shrink-0 text-zpure-text-2" />
           </button>
         ) : (

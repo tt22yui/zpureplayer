@@ -2,9 +2,9 @@
 //!
 //! 三件事：
 //! 1. **缩略图裁剪**（`SetThumbnailClip`）：把任务栏悬停预览的画面裁到封面那 300×300
-//! 2. **缩略图按钮**（`ThumbBarAddButtons`）：上一曲 / 播放暂停 / 下一曲，点击通过
-//!    `taskbar://button` 事件回传给前端
-//! 3. **动态图标**（`WM_SETICON`）：播放时把窗口图标换成专辑图，无当前曲目时换回原图
+//! 2. **缩略图按钮**（`ThumbBarAddButtons` + `ThumbBarUpdateButtons`）：上一曲 / 播放暂停 /
+//!    下一曲；播放暂停那枚的图标随播放状态切换，点击通过 `taskbar://button` 事件回传给前端
+//! 3. **动态图标**（`WM_SETICON`）：播放时把窗口图标换成专辑图，暂停/停止时换回原图
 //!
 //! # 为什么手写 COM vtable
 //! `windows-sys` 只有裸函数绑定，**不含 COM 接口**（`ITaskbarList3` 在 `windows` crate 里）。
@@ -104,6 +104,8 @@ struct TaskbarState {
     list: *mut c_void,
     /// 三个按钮的图标，必须活到窗口销毁。
     button_icons: [isize; 3],
+    /// 「播放/暂停」按钮的暂停态图标（播放态用 `button_icons[1]`）。
+    pause_icon: isize,
     /// 当前动态图标（专辑图），None 表示用的还是程序原图标。
     dynamic_icon: isize,
     /// 启动时保存的程序原图标。
@@ -111,6 +113,8 @@ struct TaskbarState {
     original_small: isize,
     /// 缩略图按钮是否已添加。
     buttons_added: bool,
+    /// 缩略图按钮当前显示的播放状态（避免重复刷新）。
+    playing_shown: bool,
 }
 
 // 句柄与 COM 指针都是线程亲和的，但这里始终在 Tauri 主线程使用，
@@ -206,6 +210,7 @@ pub fn setup(window: &tauri::WebviewWindow, app: &AppHandle) -> Result<(), Strin
             create_icon_play()? as isize,
             create_icon_next()? as isize,
         ];
+        let pause_icon = create_icon_pause()? as isize;
 
         // 子类化：把 AppHandle 的裸指针当 ref_data 传进去（单窗口，泄漏一份可接受）
         let app_ptr = Box::into_raw(Box::new(app.clone()));
@@ -216,10 +221,12 @@ pub fn setup(window: &tauri::WebviewWindow, app: &AppHandle) -> Result<(), Strin
             hwnd,
             list,
             button_icons,
+            pause_icon,
             dynamic_icon: 0,
             original_big,
             original_small,
             buttons_added: false,
+            playing_shown: false,
         });
     }
 
@@ -242,10 +249,17 @@ pub fn taskbar_ready(scale_factor: f64) -> Result<TaskbarReport, String> {
         let vtable = *(state.list as *mut *const TaskbarList3Vtbl);
 
         // ---- 缩略图按钮
+        // 播放/暂停那一枚按当前播放状态选图标：前端可能在 taskbar_ready 之前就报过状态
+        let play_icon = if state.playing_shown {
+            state.pause_icon
+        } else {
+            state.button_icons[1]
+        };
+        let play_tip = if state.playing_shown { "暂停" } else { "播放" };
         let mut buttons: [THUMBBUTTON; 3] = zeroed();
         let specs = [
             (BTN_PREV, state.button_icons[0], "上一首"),
-            (BTN_PLAY, state.button_icons[1], "播放/暂停"),
+            (BTN_PLAY, play_icon, play_tip),
             (BTN_NEXT, state.button_icons[2], "下一首"),
         ];
         for (index, (id, icon, tip)) in specs.iter().enumerate() {
@@ -351,6 +365,51 @@ pub fn set_taskbar_icon(png_bytes: Option<Vec<u8>>) -> Result<isize, String> {
     }
 }
 
+/// 同步缩略图「播放/暂停」按钮的图标与提示文字。
+///
+/// `playing = true` 时显示暂停图标（点一下就是暂停），反之显示播放图标。
+/// 状态没变就直接返回，避免每次 timeupdate 都往 shell 发一次调用。
+#[tauri::command]
+pub fn taskbar_set_playing(playing: bool) -> Result<i32, String> {
+    let mut guard = state().lock().map_err(|_| "taskbar 状态锁中毒".to_string())?;
+    let Some(state) = guard.as_mut() else {
+        return Ok(S_FALSE);
+    };
+    if state.list.is_null() {
+        // 本机 shell 没有 ITaskbarList3：静默跳过
+        return Ok(S_FALSE);
+    }
+    if !state.buttons_added {
+        // 按钮还没加（窗口可能还没 show）：先记住状态，taskbar_ready 会按它选图标
+        state.playing_shown = playing;
+        return Ok(S_FALSE);
+    }
+    if state.playing_shown == playing {
+        return Ok(S_FALSE);
+    }
+
+    unsafe {
+        let vtable = *(state.list as *mut *const TaskbarList3Vtbl);
+        let mut button: THUMBBUTTON = zeroed();
+        button.dwMask = THUMBBUTTONMASK_ICON | THUMBBUTTONMASK_FLAGS | THUMBBUTTONMASK_TOOLTIP;
+        button.iId = BTN_PLAY;
+        button.hIcon = if playing {
+            state.pause_icon as *mut c_void
+        } else {
+            state.button_icons[1] as *mut c_void
+        };
+        button.dwFlags = THBF_ENABLED;
+        button.szTip = to_wide_fixed::<260>(if playing { "暂停" } else { "播放" });
+
+        let hr = ((*vtable).thumb_bar_update_buttons)(state.list, state.hwnd, 1, &button);
+        log::info!("[taskbar] ThumbBarUpdateButtons(playing={playing}) hr=0x{hr:08X}");
+        if hr >= 0 {
+            state.playing_shown = playing;
+        }
+        Ok(hr)
+    }
+}
+
 /// 诊断用：读当前 `WM_GETICON`。
 #[tauri::command]
 pub fn taskbar_icon_handle() -> isize {
@@ -425,6 +484,9 @@ unsafe fn cleanup(hwnd: HWND, ref_data: usize) {
                 }
                 if state.dynamic_icon != 0 {
                     DestroyIcon(state.dynamic_icon as *mut c_void);
+                }
+                if state.pause_icon != 0 {
+                    DestroyIcon(state.pause_icon as *mut c_void);
                 }
                 if !state.list.is_null() {
                     let vtable = *(state.list as *mut *const TaskbarList3Vtbl);
@@ -547,6 +609,19 @@ fn create_icon_play() -> Result<*mut c_void, String> {
         create_icon_from_mask(16, |x, y| {
             let half = (x - 4) as i32;
             if (4..=12).contains(&x) && (y - 8).abs() <= half {
+                Some(WHITE)
+            } else {
+                None
+            }
+        })
+    }
+}
+
+/// 暂停：两根等宽竖条。
+fn create_icon_pause() -> Result<*mut c_void, String> {
+    unsafe {
+        create_icon_from_mask(16, |x, y| {
+            if (4..=11).contains(&y) && ((4..=6).contains(&x) || (9..=11).contains(&x)) {
                 Some(WHITE)
             } else {
                 None

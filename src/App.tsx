@@ -11,7 +11,7 @@
  *
  * 只有深色主题；浅色主题已移除。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import ArtPanel from "./components/ArtPanel";
@@ -37,9 +37,9 @@ import {
   dataUrlToBytes,
   onTaskbarButton,
   setTaskbarIcon,
+  setTaskbarPlaying,
   TASKBAR_BUTTON,
   taskbarReady,
-  taskbarReset,
 } from "./storage/taskbar";
 import type { PlayMode, Track } from "./types";
 import { createPlaceholderTrack } from "./utils/placeholderTrack";
@@ -215,28 +215,29 @@ function PlayerShell({ store }: PlayerShellProps) {
   }, []);
 
   /**
-   * 动态图标：只在「当前曲目变化」和「有/无当前曲目」之间切换时调用。
-   * 暂停**不**恢复原图标（暂停不是停止）。
+   * 动态图标：**跟着播放状态走**。
+   *
+   * - 播放中 + 有封面 → 任务栏图标换成专辑图；
+   * - 暂停 / 停止 / 没有当前曲目 / 没有封面 → 换回程序原图标。
+   *
+   * 之前是按「有没有当前曲目」切换（暂停也留着专辑图），与需求「停止时切回程序图标」不符。
+   * 缩略图裁剪矩形在 `taskbarReady` 里设一次后一直保留，预览始终只显示封面区。
    */
   const currentTrackId = player.currentTrack?.id ?? null;
+  const isPlaying = player.isPlaying;
+
   useEffect(() => {
     if (!hasTauriRuntime()) {
       return;
     }
-    if (currentTrackId === null) {
-      void taskbarReset();
-      return;
-    }
-    if (coverUrl === null) {
-      // 没有封面就保持程序图标，别塞一个空图
-      void setTaskbarIcon(null);
-      return;
-    }
-    const bytes = dataUrlToBytes(coverUrl);
-    if (bytes !== null) {
-      void setTaskbarIcon(bytes);
-    }
-  }, [currentTrackId, coverUrl]);
+    const bytes = isPlaying && coverUrl !== null ? dataUrlToBytes(coverUrl) : null;
+    void setTaskbarIcon(bytes);
+  }, [currentTrackId, coverUrl, isPlaying]);
+
+  // 缩略图「播放/暂停」按钮：图标随状态切换（播放中显示暂停图标）
+  useEffect(() => {
+    void setTaskbarPlaying(isPlaying);
+  }, [isPlaying]);
 
   // --------------------------------------------------- 窗口尺寸记录（防抖）
   const setWindowSize = store.setWindowSize;
@@ -374,13 +375,6 @@ function PlayerShell({ store }: PlayerShellProps) {
 
   const { isDragging } = useFileDrop({ onDropFiles: handleDropFiles });
 
-  // --------------------------------------------------------------- 数据派生
-  const totalSeconds = useMemo(
-    () =>
-      store.tracks.reduce((sum, track) => sum + (track.durationSec > 0 ? track.durationSec : 0), 0),
-    [store.tracks],
-  );
-
   // --------------------------------------------------------------- 交互回调
   /** 播放模式四项循环：顺序 → 列表循环 → 单曲循环 → 随机。 */
   const handleCyclePlayMode = useCallback(() => {
@@ -432,8 +426,6 @@ function PlayerShell({ store }: PlayerShellProps) {
         }))}
         activePlaylistId={store.activePlaylistId}
         playlistName={store.activePlaylist.name}
-        count={store.tracks.length}
-        totalSeconds={totalSeconds}
         playMode={playMode}
         onSelectPlaylist={store.setActivePlaylist}
         onCreatePlaylist={(name) => {
