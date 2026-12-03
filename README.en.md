@@ -158,7 +158,6 @@ cd src-tauri && cargo check && cargo test
 .
 ├── AGENTS.md                    # entry point for AI assistants (red lines + common commands)
 ├── ai/skills/release.md         # release (version-bump) skill
-├── design/                      # UI prototypes and icon sources (SVG)
 ├── scripts/
 │   ├── fetch-ffmpeg.mjs         # download and place the ffmpeg sidecar
 │   ├── package-portable.mjs     # build the portable zip

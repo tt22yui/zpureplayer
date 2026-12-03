@@ -144,7 +144,6 @@ cd src-tauri && cargo check && cargo test
 .
 ├── AGENTS.md                    # AI 协作入口（三条红线 + 常用命令）
 ├── ai/skills/release.md         # 发布（定版）技能
-├── design/                      # 界面原型与图标源文件（SVG）
 ├── scripts/
 │   ├── fetch-ffmpeg.mjs         # 下载并放置 ffmpeg 边车
 │   ├── package-portable.mjs     # 打便携 zip
