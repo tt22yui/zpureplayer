@@ -10,6 +10,62 @@ just playlists. Restrained UI, fast startup, and friendly to lossless and uncomm
 > multiple playlists, cover art and tag reading, file/folder import (including recursive
 > folder drops), portable `data/` storage, in-app updates, and a dark-only narrow layout.
 
+## UI map
+
+The window is **four stacked regions plus one overlay layer**; the order matches the DOM order in
+`src/App.tsx`. Use the IDs to point at a spot when describing a feature, e.g. "A3 should be disabled
+while loading", "C1 row height → 32", "add an item to B3".
+
+```
+Window 300 × variable height (default 620, min 420, drag D to resize)
+
+A ┌───────────────────────────────────────────────
+  │  Cover & playback   300 × 300 (1:1, width locked, does not stretch)
+  │  ├ top-right: update · minimize · close      ← A1 overlay
+  │  ├ body: album art / gradient + note fallback ← A2
+  │  ├ bottom: previous · play/pause · next       ← A3 overlay
+  │  └ bottom edge: 2px progress bar              ← A4
+B ├───────────────────────────────────────────────
+  │  Playlist bar 34px   [playlist ▾]      [+]  [⋯]
+C ├───────────────────────────────────────────────
+  │  Track list   flexible height, scrollable
+  │  ▍track name  ← 30px rows, 8px playing marker, filename without extension
+  │  (empty playlist → dashed drop hint instead)
+D ├───────────────────────────────────────────────
+  └  Resize grip 8px   ═══   drag to change window height (ns-resize)
+```
+
+| ID | Region | Size / position | Contains | Component |
+| --- | --- | --- | --- | --- |
+| **A** | Cover & playback | 300 × 300, top, fixed | cover, title bar, transport, progress | `components/ArtPanel.tsx` |
+| **B** | Playlist bar | 34px tall, directly under A | playlist dropdown, import, more | `components/ListHead.tsx` |
+| **C** | Track list | remaining height (`flex-1`), scrolls | rows, empty state | `components/TrackList.tsx` + `EmptyState.tsx` |
+| **D** | Resize grip | 8px tall, bottom edge | only way to resize height | `components/Grip.tsx` |
+
+| ID | Element | Notes |
+| --- | --- | --- |
+| A1 | Title bar | update (only when a new version exists) / minimize / close; dragging anywhere blank on the cover moves the window |
+| A2 | Cover | `object-cover`; gradient + note when there is no art; an 88px bottom scrim keeps white controls legible |
+| A3 | Transport | previous / play-pause / next; disabled without a current track; spinner while transcoding |
+| A4 | Progress bar | 2px full width at the very bottom; click or drag to seek, hover → 4px, ←/→ 5%, Home/End |
+| B1 | Playlist name | opens the playlist dropdown with per-list track counts; inline input on create / rename (Enter commits, Esc cancels) |
+| B2 | ＋ Import | "Add files… / Add folder…" |
+| B3 | ⋯ More | rename / delete playlist / play mode (cycles) / add files / add folder |
+| C1 | Track row | 30px, whole row clickable; current row highlighted with animated bars in the 8px marker slot |
+| C2 | Track name | filename without extension, truncated; **no artist / album / duration** |
+| C3 | Empty state | dashed box, "drop audio here" plus supported formats |
+| D1 | Grip | 26 × 2 handle; live `setSize` while dragging, persisted on release (300ms debounce); max = work area − 40 |
+
+| ID | Overlay | Trigger |
+| --- | --- | --- |
+| E1 | Popup menus | playlist / import / more menus anchored under B |
+| E2 | Drop overlay | files dragged into the window |
+| E3 | Update dialog | the update button in A1; download, verify, restart (can continue in background) |
+| E4 | Toast | import / playlist results, bottom 24px, single line, 2.6s |
+
+> **Region A carries no text** by design — no track title or artist on the player panel; track info
+> lives only in C. Keep the region IDs stable, and update this section when a region changes.
+
 ## Tech stack
 
 | Layer | Choice |
